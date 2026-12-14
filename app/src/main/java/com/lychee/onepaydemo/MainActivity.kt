@@ -3,6 +3,8 @@ package com.lychee.onepaydemo
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
@@ -12,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.lychee.onepay.LycheeOnePay
 import com.lychee.onepay.LycheePaymentActivity
+import com.lychee.onepay.LycheePaymentResult
 
 class MainActivity : AppCompatActivity() {
     private lateinit var paymentLauncher: ActivityResultLauncher<Intent>
@@ -29,13 +32,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Initialize the SDK with your keys
-        LycheeOnePay.initialize(
-            apiKey = BuildConfig.apiKey,
-            secretKey = BuildConfig.apiSecret,
-            storeName = "Mart",
-            baseUrl = "http://test.lycheecoin.org"
-        )
+        // A real app sends the code to its own server, which signs the request, calls Lychee and
+        // answers. This sample only pretends to.
+        LycheeOnePay.initialize(storeName = "Mart") { voucherCode, callback ->
+            Handler(Looper.getMainLooper()).postDelayed({
+                callback.onResult(
+                    if (voucherCode == "ABC123") LycheePaymentResult.Paid
+                    else LycheePaymentResult.Refused("Try the sample code ABC123")
+                )
+            }, 1000)
+        }
 
         // Find the button and EditText
         val payButton = findViewById<Button>(R.id.pay_button)

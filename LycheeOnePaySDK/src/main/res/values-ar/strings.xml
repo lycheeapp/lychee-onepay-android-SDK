@@ -9,6 +9,8 @@
     <string name="button_pay_now">إدفع الآن</string>
     <string name="secured_by">مؤمّن بواسطة</string>
     <string name="your_payment_of_has_been_successfully_done">تمت عملية الدفع الخاصة بك بمبلغ %1$s بنجاح.</string>
+    <string name="error_payment_failed">تعذّر إتمام عملية الدفع</string>
+    <string name="error_payment_not_confirmed">لم نتمكن من تأكيد عملية الدفع. تحقّق من المتجر قبل المحاولة مرة أخرى.</string>
     <string name="payment_success">تم الدفع بنجاح!</string>
     <string name="button_done">تم</string>
 </resources>

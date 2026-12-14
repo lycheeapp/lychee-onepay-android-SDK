@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
 import android.text.TextWatcher
+import android.util.Log
 import android.view.View
 import android.view.WindowInsetsController
 import android.widget.*
@@ -18,6 +19,10 @@ import androidx.core.content.ContextCompat
 import java.util.Locale
 
 class LycheePaymentActivity : AppCompatActivity() {
+    private companion object {
+        const val TAG = "LycheeOnePay"
+    }
+
     private lateinit var toolbarCustom: Toolbar
     private lateinit var textViewToolbarTitle: TextView
     private lateinit var editTextVoucherCode: EditText
@@ -28,6 +33,7 @@ class LycheePaymentActivity : AppCompatActivity() {
     private lateinit var imageViewStoreLogo: ImageView
     private lateinit var textViewNoVoucher: TextView
     private lateinit var paymentSuccessLauncher: ActivityResultLauncher<Intent>
+    private var isPaying = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,29 +148,45 @@ class LycheePaymentActivity : AppCompatActivity() {
 
     private fun setupPayButton() {
         buttonPayNow.setOnClickListener {
-            val voucherCode = editTextVoucherCode.text.toString()
+            if (isPaying) return@setOnClickListener
+            isPaying = true
+            val voucherCode = editTextVoucherCode.text.toString().trim()
             val amount = intent.getDoubleExtra("AMOUNT", 0.0)
             LycheeAppUtils.showLycheeLoader(this)
-            PaymentUtils.submitPayment(
-                context = this,
-                voucherCode = voucherCode,
-                amount = amount,
-                onSuccess = {
-                    runOnUiThread {
-                        LycheeAppUtils.hideLycheeLoader()
-                        val formattedAmount = "ILS %.2f".format(amount)
-                        val intent = Intent(this, PaymentSuccessActivity::class.java)
-                        intent.putExtra("PAYMENT_AMOUNT", formattedAmount)
-                        paymentSuccessLauncher.launch(intent)
-                    }
-                },
-                onFailure = { errorMessage ->
-                    runOnUiThread {
-                        LycheeAppUtils.hideLycheeLoader()
-                        showErrorState(errorMessage)
+
+            var answered = false
+            val callback = LycheePaymentCallback { result ->
+                runOnUiThread {
+                    // Only the first answer counts.
+                    if (!answered) {
+                        answered = true
+                        onPaymentResult(result, amount)
                     }
                 }
-            )
+            }
+            try {
+                LycheeOnePay.getPaymentHandler().pay(voucherCode, callback)
+            } catch (e: Exception) {
+                Log.e(TAG, "The payment handler failed", e)
+                callback.onResult(LycheePaymentResult.Unconfirmed)
+            }
+        }
+    }
+
+    private fun onPaymentResult(result: LycheePaymentResult, amount: Double) {
+        isPaying = false
+        if (isFinishing || isDestroyed) return
+        LycheeAppUtils.hideLycheeLoader()
+        when (result) {
+            is LycheePaymentResult.Paid -> {
+                val intent = Intent(this, PaymentSuccessActivity::class.java)
+                intent.putExtra("PAYMENT_AMOUNT", "ILS %.2f".format(Locale.US, amount))
+                paymentSuccessLauncher.launch(intent)
+            }
+            is LycheePaymentResult.Refused ->
+                showErrorState(result.message ?: getString(R.string.error_payment_failed))
+            is LycheePaymentResult.Unconfirmed ->
+                showErrorState(getString(R.string.error_payment_not_confirmed))
         }
     }
 
