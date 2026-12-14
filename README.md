@@ -1,252 +1,89 @@
-
 # Lychee OnePay Android SDK
 
-Lychee OnePay SDK is an Android SDK that provides an easy way to integrate payment services into your application. This SDK is distributed as an `.aar` file and supports both traditional Android development with `AppCompatActivity` and Jetpack Compose for modern UI development.
+A payment screen where your customer types a OnePay voucher code. **Your server** does the payment.
 
----
+## How it works
+
+```
+This screen                   Your server                      Lychee
+    |  pay(code, callback)          |                               |
+    |------------------------------>|  sign, POST /public/one-pay/pay
+    |                               |------------------------------>|
+    |                               |<------------------------------|
+    |   Paid / Refused              |                               |
+    |<------------------------------|                               |
+```
+
+The SDK never sees your API key or secret. Keep both on your server: anything inside an app can be read by
+whoever has the app. Ask Lychee for the OnePay merchant API guide (server to server) to write the server part.
 
 ## Installation
 
-To add the Lychee OnePay SDK to your Android project, follow these steps:
-
-1. Download the `LycheeOnePaySDK-release.aar` file and place it in your project's `libs/` folder.
-
-2. Add the following dependency to your app's `build.gradle` file:
+1. Put `LycheeOnePaySDK-release.aar` in your project's `libs/` folder.
+2. Add it, with AppCompat, to your app's `build.gradle`:
 
 ```groovy
 implementation(files("libs/LycheeOnePaySDK-release.aar"))
+implementation 'androidx.appcompat:appcompat:<version>'
 ```
 
-3. Make sure you have the following dependency for `AppCompat`:
-
-```groovy
-implementation 'androidx.appcompat:appcompat:<version>' // Replace <version> with the appropriate version
-```
-
-4. Set your `minSdk` version to 26 or higher in your app's `build.gradle` file:
-
-```groovy
-android {
-    defaultConfig {
-        minSdkVersion 26
-    }
-}
-```
-
----
-
-## Configuration
-
-Your API keys must be stored securely in the `local.properties` file of your project. The SDK requires an API key and a secret key for initialization.
-
-### Step 1: Store API Keys
-
-Add the following keys to your `local.properties` file:
-
-```
-apiKey="<Your API Key>"
-apiSecret="<Your Secret Key>"
-```
-
-### Step 2: Access Keys in Build Config
-
-Modify your `build.gradle` (app module) to expose these keys in `BuildConfig`:
-
-```groovy
-android {
-    ...
-    defaultConfig {
-        ...
-        buildConfigField("String", "apiKey", localProperties['apiKey'])
-        buildConfigField("String", "apiSecret", localProperties['apiSecret'])
-    }
-}
-
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withInputStream { stream ->
-        localProperties.load(stream)
-    }
-}
-```
-
----
+3. Use `minSdk` 26 or higher.
 
 ## Usage
 
-### 1. Using with `AppCompatActivity`
-
-Here's an example of how to use the SDK in a traditional Android activity:
+Initialize the SDK with your store details and how to pay:
 
 ```kotlin
-class MainActivity : AppCompatActivity() {
-    private lateinit var paymentLauncher: ActivityResultLauncher<Intent>
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        // Initialize the payment launcher
-        paymentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                Toast.makeText(this, "Payment was successful!", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "No Payment", Toast.LENGTH_SHORT).show()
+LycheeOnePay.initialize(storeName = "Your Store Name", storeLogo = null) { voucherCode, callback ->
+    // Your own API call to your own server, in the background.
+    myApi.payWithLychee(orderId, voucherCode) { answer ->
+        callback.onResult(
+            when {
+                answer == null -> LycheePaymentResult.Unconfirmed   // no answer, or a server error
+                answer.paid -> LycheePaymentResult.Paid
+                else -> LycheePaymentResult.Refused(answer.message)
             }
-        }
-
-        // Initialize the SDK with your keys and store details
-        LycheeOnePay.initialize(
-            apiKey = BuildConfig.apiKey,
-            secretKey = BuildConfig.apiSecret,
-            storeName = "<Your Store Name>", // Pass the store name
-            baseUrl = "<Your Base URL>"
         )
-
-        // Set up a click listener for the payment button
-        val payButton = findViewById<Button>(R.id.pay_button)
-        val amountInput = findViewById<EditText>(R.id.amount_input)
-
-        payButton.setOnClickListener {
-            val amountText = amountInput.text.toString()
-
-            if (amountText.isNotEmpty()) {
-                val amount = amountText.toDoubleOrNull()
-
-                if (amount != null && amount > 0) {
-                    val intent = Intent(this, LycheePaymentActivity::class.java)
-
-                    // Pass the amount as a Double using the "AMOUNT" extra key
-                    intent.putExtra("AMOUNT", amount)
-                    paymentLauncher.launch(intent)
-                } else {
-                    Toast.makeText(this, "Please enter a valid amount", Toast.LENGTH_SHORT).show()
-                }
-            } else {
-                Toast.makeText(this, "Amount cannot be empty", Toast.LENGTH_SHORT).show()
-            }
-        }
     }
 }
 ```
 
-> **Note:** The value of the payment amount **must** be passed to `LycheePaymentActivity` as a `Double` extra using the key `"AMOUNT"`. Ensure that the amount is properly validated as a `Double` before passing it, as this is required for the payment processing.
-
----
-
-### 2. Using with Jetpack Compose
-
-If you are using Jetpack Compose, here's how you can integrate the SDK:
+Then open the payment screen with the amount as a `Double` extra named `"AMOUNT"`:
 
 ```kotlin
-class MainActivity : ComponentActivity() {
-    private lateinit var paymentLauncher: ActivityResultLauncher<Intent>
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        // Initialize the payment launcher
-        paymentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                Toast.makeText(this, "Payment was successful!", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "No Payment", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        // Initialize the SDK with your keys and store details
-        LycheeOnePay.initialize(
-            apiKey = BuildConfig.apiKey,
-            secretKey = BuildConfig.apiSecret,
-            storeName = "<Your Store Name>", // Pass the store name
-            baseUrl = "<Your Base URL>"
-        )
-
-        setContent {
-            MyApplicationTheme {
-                PaymentScreen(
-                    onPayClick = { amount ->
-                        val intent = Intent(this, LycheePaymentActivity::class.java)
-
-                        // Pass the amount as a Double using the "AMOUNT" extra key
-                        intent.putExtra("AMOUNT", amount)
-                        paymentLauncher.launch(intent)
-                    }
-                )
-            }
-        }
+val paymentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    if (result.resultCode == Activity.RESULT_OK) {
+        // paid
     }
 }
 
-@Composable
-fun PaymentScreen(onPayClick: (Double) -> Unit) {
-    var amount by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf("") }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        OutlinedTextField(
-            value = amount,
-            onValueChange = { amount = it },
-            label = { Text("Enter Amount") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-            isError = errorMessage.isNotEmpty()
-        )
-        if (errorMessage.isNotEmpty()) {
-            Text(text = errorMessage, color = MaterialTheme.colorScheme.error)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(onClick = {
-            val parsedAmount = amount.toDoubleOrNull()
-
-            if (amount.isNotEmpty() && parsedAmount != null && parsedAmount > 0) {
-                errorMessage = ""
-                onPayClick(parsedAmount)
-            } else {
-                errorMessage = "Please enter a valid amount"
-            }
-        }) {
-            Text("Pay Now")
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun PaymentScreenPreview() {
-    PaymentScreen(onPayClick = {})
-}
+val intent = Intent(this, LycheePaymentActivity::class.java)
+intent.putExtra("AMOUNT", amount)
+paymentLauncher.launch(intent)
 ```
 
----
+It works the same from Jetpack Compose: launch the same intent from your button.
 
-## Additional Parameters
+| What you answer | The customer sees |
+|---|---|
+| `Paid` | The success screen |
+| `Refused(message)` | Your message under the code |
+| `Unconfirmed` | The payment could not be confirmed, check with the store |
 
-- **Store Name**: The `storeName` parameter is **required** and must be passed when initializing the SDK. This will identify the store during payment transactions.
+Always call the callback: the screen waits for it. `pay` is called on the main thread, and you can answer from
+any thread. Do not keep a reference to your activity in the handler longer than the payment screen is open.
 
-- **Store Logo** (Optional): You can optionally pass a store logo to display during the payment process. This can be set using the `storeLogoUrl` parameter during SDK initialization. Example:
+## On your server
 
-```kotlin
-LycheeOnePay.initialize(
-    apiKey = BuildConfig.apiKey,
-    secretKey = BuildConfig.apiSecret,
-    storeName = "<Your Store Name>",
-    storeLogoUrl = "<Your Logo URL>",  // Optional logo URL
-    baseUrl = "<Your Base URL>"
-)
-```
+- **Take the amount from your own order**, never from what the app sends.
+- Answer "paid" only when Lychee answers status `700`.
+- Use one `Idempotency-Key` per order. When you got no answer, or an HTTP 500, send the payment again with the
+  same key, amount and code; it is not charged twice.
 
----
+## Upgrading from version 1
 
-## License
+`initialize` no longer takes `apiKey`, `secretKey` or `baseUrl`. Remove them, pass a payment handler, and **ask
+Lychee for a new API key**: a secret that shipped inside an app is no longer secret. Lychee stops accepting the
+old signature after 30 June 2027.
 
-Lychee OnePay Android SDK is licensed under the [License Name]. Please refer to the `LICENSE` file for more details.
+The SDK no longer adds the `INTERNET` permission to your app; declare it yourself if you have not.

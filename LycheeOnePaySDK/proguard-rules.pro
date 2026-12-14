@@ -21,21 +21,18 @@
 #-renamesourcefileattribute SourceFile
 
 
-# Keep the PaymentUtils class and all its methods
--keep class com.lychee.onepay.PaymentUtils {
-    public *;
-}
-
-# Keep the PaymentUtils class and all its methods
 -keep class com.lychee.onepay.LycheeAppUtils {
     public *;
 }
 
-# Keep the PaymentUtils class and all its methods
 -keep class com.lychee.onepay.LycheeOnePay {
     public *;
 }
 
--keep class com.lychee.onepay.PaymentUtils{
+-keep class com.lychee.onepay.LycheePayment* {
     public *;
 }
+
+# Kotlin needs these to see named arguments, objects and the sealed result in the published library.
+-keepattributes InnerClasses,EnclosingMethod,Signature,*Annotation*
+-keep class kotlin.Metadata { *; }

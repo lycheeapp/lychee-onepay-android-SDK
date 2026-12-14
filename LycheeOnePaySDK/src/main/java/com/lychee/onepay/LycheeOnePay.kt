@@ -3,37 +3,21 @@ package com.lychee.onepay
 import android.graphics.drawable.Drawable
 
 object LycheeOnePay {
-    const val VERSION_NAME = "1.0.0"
-    private var apiKey: String? = null
-    private var secretKey: String? = null
+    const val VERSION_NAME = "2.0.0"
     private var storeName: String? = null
     private var storeLogo: Drawable? = null
-    private var baseUrl: String? = null
-    private var isInitialized = false
+    private var paymentHandler: LycheePaymentHandler? = null
 
-    fun initialize(apiKey: String, secretKey: String, storeName: String, baseUrl: String, storeLogo: Drawable? = null) {
-        this.apiKey = apiKey
-        this.secretKey = secretKey
+    fun initialize(storeName: String, storeLogo: Drawable? = null, paymentHandler: LycheePaymentHandler) {
         this.storeName = storeName
         this.storeLogo = storeLogo
-        this.baseUrl = baseUrl
-        isInitialized = true
+        this.paymentHandler = paymentHandler
     }
 
     private fun checkInitialization() {
-        if (!isInitialized) {
+        if (paymentHandler == null) {
             throw IllegalStateException("LycheeOnePay is not initialized. Call initialize() first.")
         }
-    }
-
-    fun getApiKey(): String? {
-        checkInitialization()
-        return apiKey
-    }
-
-    fun getSecretKey(): String? {
-        checkInitialization()
-        return secretKey
     }
 
     fun getStoreName(): String? {
@@ -46,8 +30,8 @@ object LycheeOnePay {
         return storeLogo
     }
 
-    fun getBaseUrl(): String? {
+    internal fun getPaymentHandler(): LycheePaymentHandler {
         checkInitialization()
-        return baseUrl
+        return paymentHandler!!
     }
 }

@@ -9,6 +9,8 @@
     <string name="button_pay_now">Pay Now</string>
     <string name="secured_by">Secured by</string>
     <string name="your_payment_of_has_been_successfully_done">Your payment of %1$s has been successfully done.</string>
+    <string name="error_payment_failed">The payment could not be completed</string>
+    <string name="error_payment_not_confirmed">We could not confirm the payment. Check with the store before trying again.</string>
     <string name="payment_success">Payment Success!</string>
     <string name="button_done">Done</string>
 
